@@ -26,7 +26,8 @@ Task runner is `just` (see `justfile`), not make:
 - `just lint` — `go vet ./...`. `just tidy` — `go mod tidy`.
 - Single test: `go test -v -run TestName .` (one root package).
 
-There is no CI (only `.github/dependabot.yml`); nothing runs tests on push.
+CI (`.github/workflows/ci.yml`) runs `go vet`, the release-style build, and
+`go test` on pushes to `main` and on pull requests. No release workflow.
 
 ## Tests
 
