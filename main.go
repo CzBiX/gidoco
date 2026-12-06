@@ -113,7 +113,7 @@ func initialize(ctx context.Context, config *Config) error {
 		return err
 	}
 
-	dirs, err := allComposeProjects(config.RepoRoot, worktree.Filesystem)
+	dirs, err := allComposeProjects(config.RepoRoot, worktree.Filesystem())
 	if err != nil {
 		return err
 	}

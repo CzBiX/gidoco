@@ -69,7 +69,7 @@ func commitFiles(t *testing.T, repo *git.Repository, paths []string, msg string)
 		t.Fatalf("Worktree: %v", err)
 	}
 
-	fs := wt.Filesystem
+	fs := wt.Filesystem()
 
 	for _, p := range paths {
 		// Ensure parent directories exist. billy.Filesystem.Create does not

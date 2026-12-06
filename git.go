@@ -9,7 +9,7 @@ import (
 
 	"github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/plumbing"
-	"github.com/go-git/go-git/v6/plumbing/transport"
+	"github.com/go-git/go-git/v6/plumbing/client"
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 	gitssh "github.com/go-git/go-git/v6/plumbing/transport/ssh"
 )
@@ -50,16 +50,16 @@ func cloneRepo(ctx context.Context, config *Config) (*git.Repository, error) {
 		return nil, errors.New("git url is not set")
 	}
 
-	auth, err := getAuthMethod(config.GitUrl, config)
+	clientOpts, err := getClientOptions(config.GitUrl, config)
 	if err != nil {
 		return nil, err
 	}
 
 	logger.InfoContext(ctx, "cloning repository", "url", config.GitUrl, "dest", config.RepoRoot)
 	repo, err := git.PlainCloneContext(ctx, config.RepoRoot, &git.CloneOptions{
-		URL:          config.GitUrl,
-		Auth:         auth,
-		SingleBranch: true,
+		URL:           config.GitUrl,
+		ClientOptions: clientOpts,
+		SingleBranch:  true,
 	})
 	if err != nil {
 		return nil, err
@@ -71,7 +71,7 @@ func cloneRepo(ctx context.Context, config *Config) (*git.Repository, error) {
 			return nil, err
 		}
 
-		if err := decryptAllFiles(ctx, worktree.Filesystem, "."); err != nil {
+		if err := decryptAllFiles(ctx, worktree.Filesystem(), "."); err != nil {
 			return nil, err
 		}
 	}
@@ -88,7 +88,7 @@ func getCurrentRemoteUrl(repo *git.Repository) (string, error) {
 	return remote.Config().URLs[0], nil
 }
 
-func getAuthMethod(url string, config *Config) (transport.AuthMethod, error) {
+func getClientOptions(url string, config *Config) ([]client.Option, error) {
 	if isHttpUrl(url) {
 		// assume its public repo
 		if config.GitToken == "" {
@@ -96,9 +96,9 @@ func getAuthMethod(url string, config *Config) (transport.AuthMethod, error) {
 			return nil, nil
 		}
 
-		return &githttp.TokenAuth{
+		return []client.Option{client.WithHTTPAuth(&githttp.TokenAuth{
 			Token: config.GitToken,
-		}, nil
+		})}, nil
 	} else {
 		if config.GitSshKey == "" {
 			return nil, errors.New("git ssh key is not set")
@@ -107,7 +107,7 @@ func getAuthMethod(url string, config *Config) (transport.AuthMethod, error) {
 		if err != nil {
 			return nil, err
 		}
-		return key, nil
+		return []client.Option{client.WithSSHAuth(key)}, nil
 	}
 }
 
@@ -145,15 +145,15 @@ func pullUpdate(ctx context.Context, repo *git.Repository, config *Config) ([]st
 		}
 	}
 
-	auth, err := getAuthMethod(realRemoteUrl, config)
+	clientOpts, err := getClientOptions(realRemoteUrl, config)
 	if err != nil {
 		return nil, err
 	}
 
 	pullOpts := &git.PullOptions{
-		SingleBranch: true,
-		RemoteURL:    realRemoteUrl,
-		Auth:         auth,
+		SingleBranch:  true,
+		RemoteURL:     realRemoteUrl,
+		ClientOptions: clientOpts,
 	}
 
 	logger.InfoContext(ctx, "pulling latest changes", "url", realRemoteUrl)
@@ -177,7 +177,7 @@ func pullUpdate(ctx context.Context, repo *git.Repository, config *Config) ([]st
 		return nil, err
 	}
 
-	changedProjects, err := filterComposeProjects(changedFiles, worktree.Filesystem)
+	changedProjects, err := filterComposeProjects(changedFiles, worktree.Filesystem())
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func pullUpdate(ctx context.Context, repo *git.Repository, config *Config) ([]st
 		for _, project := range changedProjects {
 			files := changedFiles[project]
 			ctx := NewContext(ctx, slog.With("project", project))
-			if err := decryptFiles(ctx, worktree.Filesystem, files); err != nil {
+			if err := decryptFiles(ctx, worktree.Filesystem(), files); err != nil {
 				return nil, err
 			}
 		}
