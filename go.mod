@@ -3,7 +3,7 @@ module gidoco
 go 1.26.11
 
 require (
-	github.com/compose-spec/compose-go/v2 v2.17.0
+	github.com/compose-spec/compose-go/v2 v2.18.0
 	github.com/docker/cli v29.10.1+incompatible
 	github.com/docker/compose/v5 v5.8.1
 	github.com/getsops/sops/v3 v3.13.3
